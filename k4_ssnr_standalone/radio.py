@@ -4,13 +4,14 @@ from contextlib import closing
 import ipaddress
 import json
 import os
+from pathlib import Path
 import re
 import select
 import socket
 import termios
 from time import monotonic
 
-from calibration import read_status, reset_here
+from calibration import read_status, reset_here, scan_and_reset
 from serial_transport import SerialTransport
 
 
@@ -65,6 +66,9 @@ def measure(args, cat):
             cat.send("K41;")
             if cat.query("K4", "[01]") != "1":
                 raise ValueError("The K4 did not enter advanced CAT mode.")
+        if args.scan_cancel:
+            return scan_and_reset(cat, args.expected_hz, args.scan_cancel.exists,
+                                  lambda text: print(json.dumps({"progress": text}), flush=True))
         return reset_here(cat, args.expected_hz) if args.expected_hz else read_status(cat)
     finally:
         if previous != "1" and args.transport == "usb":
@@ -103,7 +107,10 @@ def main():
     parser.add_argument("address")
     parser.add_argument("--baud", type=int, choices=(9600, 19200, 38400, 57600, 115200), default=38400)
     parser.add_argument("--expected-hz", type=int)
+    parser.add_argument("--scan-cancel", type=Path)
     args = parser.parse_args()
+    if args.scan_cancel and not args.expected_hz:
+        parser.error("--scan-cancel requires --expected-hz")
     try:
         result = run(args)
     except (OSError, ValueError) as error:

@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from calibration import read_status, reset_here
+from calibration import read_status, reset_here, scan_and_reset, scan_candidates
 from radio import CAT, lan_address
 
 
@@ -50,6 +50,82 @@ class CalibrationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "changed frequency"):
             reset_here(radio, 14_250_000)
         self.assertEqual(radio.writes, [])
+
+
+class ScanRadio(Radio):
+    def __init__(self, **replies):
+        super().__init__(TS="1", LK="0")
+        self.replies.update(replies)
+        self.reset_at = None
+
+    def query(self, prefix, pattern):
+        if prefix == "SMH":
+            return "-120" if int(self.replies["FA"]) == 14_253_000 else "-100"
+        return super().query(prefix, pattern)
+
+    def send(self, command):
+        super().send(command)
+        if command.startswith("FA"):
+            self.replies["FA"] = command[2:-1]
+        if command == "NRS~;":
+            self.reset_at = int(self.replies["FA"])
+
+
+@patch("calibration.sleep")
+class ScanTests(unittest.TestCase):
+    def test_scans_and_restores_after_reset(self, _sleep):
+        radio = ScanRadio()
+        messages = []
+        result = scan_and_reset(radio, 14_250_000, lambda: False, messages.append)
+        self.assertEqual((result["scan_hz"], result["scan_dbm"], result["scan_count"]), (14_253_000, -120, 7))
+        self.assertEqual(radio.reset_at, 14_253_000)
+        self.assertEqual(radio.writes.count("NRS~;"), 1)
+        self.assertEqual(radio.writes[-1], "FA00014250000;")
+        self.assertEqual(len(messages), 8)
+
+    def test_cancellation_restores_without_reset(self, _sleep):
+        radio = ScanRadio()
+        result = scan_and_reset(radio, 14_250_000, lambda: bool(radio.writes), lambda _: None)
+        self.assertEqual(result, {"cancelled": True})
+        self.assertIsNone(radio.reset_at)
+        self.assertEqual(radio.replies["FA"], "00014250000")
+
+    def test_guard_conditions_prevent_writes(self, _sleep):
+        for status in ({"TS": "0"}, {"LK": "1"}):
+            radio = ScanRadio(**status)
+            with self.assertRaises(ValueError):
+                scan_and_reset(radio, 14_250_000, lambda: False, lambda _: None)
+            self.assertEqual(radio.writes, [])
+
+    def test_manual_retune_is_preserved(self, _sleep):
+        radio = ScanRadio()
+
+        def progress(text):
+            if text.startswith("Sampling 2"):
+                radio.replies["FA"] = "00014262000"
+
+        with self.assertRaisesRegex(ValueError, "left in place"):
+            scan_and_reset(radio, 14_250_000, lambda: False, progress)
+        self.assertEqual(radio.replies["FA"], "00014262000")
+        self.assertIsNone(radio.reset_at)
+
+    def test_reports_unconfirmed_restore_after_connection_loss(self, _sleep):
+        radio = ScanRadio()
+
+        def progress(text):
+            if text.startswith("Sampling 2"):
+                def disconnect(prefix, pattern):
+                    raise ConnectionError("K4 connection closed.")
+                radio.query = disconnect
+
+        with self.assertRaisesRegex(ValueError, "Could not restore 14.250000 MHz"):
+            scan_and_reset(radio, 14_250_000, lambda: False, progress)
+        self.assertIsNone(radio.reset_at)
+
+    def test_candidates_stay_on_band(self, _sleep):
+        self.assertEqual(scan_candidates(14_349_000), [14_340_000, 14_343_000, 14_346_000, 14_349_000])
+        with self.assertRaisesRegex(ValueError, "supported amateur band"):
+            scan_candidates(10_000_000)
 
 
 class TransportTests(unittest.TestCase):

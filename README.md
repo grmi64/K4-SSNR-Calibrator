@@ -1,6 +1,6 @@
 # K4 SSNR Calibrator
 
-A standalone macOS utility for the Elecraft K4. Version 0.1.0 sends the radio’s built-in SSNR noise-floor reset for the Main receiver at the current frequency. It displays the median of three high-resolution K4 S-meter readings in dBm before calibration.
+A standalone macOS utility for the Elecraft K4. Version 0.1.1 sends the radio’s built-in SSNR noise-floor reset for the Main receiver at the current frequency. It displays the median of three high-resolution K4 S-meter readings in dBm before calibration.
 
 ## Install and use
 
@@ -9,9 +9,11 @@ A standalone macOS utility for the Elecraft K4. Version 0.1.0 sends the radio’
 3. Select **TCP/IP** and enter the radio’s local IPv4 address. If macOS asks for local network access, allow it. For a cable connection, select **USB CAT**, choose the K4 serial port and match its CAT baud rate. Close any other app using the same USB serial port. Configure the USB port for CAT with hardware PTT/keying disabled on the K4.
 4. Click **Check radio**, verify the frequency, and click **Calibrate here**. Listen to the receiver to judge the result.
 
-The first beta targets Main and supports local TCP/IP (port 9200) and USB CAT. A nearby-frequency scan, Sub calibration and encrypted K4 Remote are outside this beta.
+For **Scan and calibrate**, enable **TX TEST** on the K4 and unlock VFO A first. The app checks up to seven frequencies within ±9 kHz on the current amateur band and picks the quietest median. It then sends the SSNR reset and checks that VFO A returned to its original frequency. **Cancel scan** stops the remaining work and attempts the same restore. If the connection is lost or another operator moves the VFO, check the frequency shown on the K4. Return the radio to your usual TX mode manually when you are ready.
 
-The app opens CAT only for the requested operation. It checks the frequency, mode, SSNR, and receive state before sending the reset. It leaves the operating frequency and SSNR level as configured on the radio.
+This beta targets Main and supports local TCP/IP (port 9200) and USB CAT.
+
+The app remembers the TCP/IP address and opens CAT only for the requested operation. It checks the frequency, mode, SSNR, and receive state before sending the reset. It restores the operating frequency after scanning and retains the configured SSNR level.
 
 ## Development
 
