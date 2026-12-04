@@ -67,8 +67,9 @@ def scan_and_reset(cat, expected_hz, cancelled, progress):
     last_confirmed = expected_hz
     pending = None
     reset_attempted = False
+    test_enable_attempted = False
 
-    def guard():
+    def guard(require_test=True):
         if cancelled():
             raise ScanCancelled("Scan cancelled.")
         if cat.query("FA", "[0-9]{11}") != f"{last_confirmed:011d}":
@@ -77,8 +78,8 @@ def scan_and_reset(cat, expected_hz, cancelled, progress):
             raise ValueError("Unlock VFO A to scan.")
         if cat.query("MD", "[0-9]") != start["mode"] or cat.query("NRS", "(?:[01][0-9]|2[0-5])[012]") != f'{start["level"]:02d}1':
             raise ValueError("The Main receiver’s mode or SSNR setting changed.")
-        if cat.query("TS", "[01]") != "1":
-            raise ValueError("Enable TX TEST on the K4 before scanning.")
+        if require_test and cat.query("TS", "[01]") != "1":
+            raise ValueError("TX TEST is off. The scan was stopped.")
         if cat.query("TQ", "[01]") != "0":
             raise ValueError("The K4 left receive during the scan.")
         if cancelled():
@@ -110,8 +111,30 @@ def scan_and_reset(cat, expected_hz, cancelled, progress):
         if cat.query("FA", "[0-9]{11}") != f"{expected_hz:011d}":
             raise ValueError("The starting frequency was not confirmed.")
 
+    def restore_test_mode():
+        if not test_enable_attempted or cat.query("TS", "[01]") == "0":
+            return
+        if cat.query("TQ", "[01]") != "0":
+            raise ValueError("The K4 is out of receive.")
+        cat.send("TS0;")
+        # Read a different field first so a SET response cannot satisfy readback.
+        cat.query("TQ", "[01]")
+        if cat.query("TS", "[01]") != "0":
+            raise ValueError("The K4 still reports TX TEST on.")
+
     try:
         try:
+            guard(require_test=False)
+            if cat.query("TS", "[01]") == "0":
+                if cancelled():
+                    raise ScanCancelled("Scan cancelled.")
+                if cat.query("TQ", "[01]") != "0":
+                    raise ValueError("Wait until the K4 is back in receive.")
+                test_enable_attempted = True
+                cat.send("TS1;")
+                cat.query("TQ", "[01]")
+                if cat.query("TS", "[01]") != "1":
+                    raise ValueError("Could not confirm TX TEST. The scan did not start.")
             samples = []
             for index, hz in enumerate(candidates, 1):
                 progress(f"Sampling {index} of {len(candidates)} · {hz / 1e6:.6f} MHz")
@@ -132,7 +155,13 @@ def scan_and_reset(cat, expected_hz, cancelled, progress):
                 restore()
             except (OSError, ValueError) as error:
                 outcome = "The reset may have been sent. " if reset_attempted else ""
-                raise ValueError(f"{outcome}Could not restore {expected_hz / 1e6:.6f} MHz. {error}") from error
+                test_note = " Check TX TEST on the K4 before resuming operation." if test_enable_attempted else ""
+                raise ValueError(f"{outcome}Could not restore {expected_hz / 1e6:.6f} MHz. {error}{test_note}") from error
+            try:
+                restore_test_mode()
+            except (OSError, ValueError) as error:
+                outcome = "The reset may have been sent. " if reset_attempted else ""
+                raise ValueError(f"{outcome}Could not restore TX TEST to off. Check TX TEST on the K4. {error}") from error
     except ScanCancelled:
         return {"cancelled": True}
     except (OSError, ValueError) as error:

@@ -61,6 +61,7 @@ def lan_address(value):
 
 def measure(args, cat):
     previous = cat.query("K4", "[01]")
+    failure = False
     try:
         if previous != "1":
             cat.send("K41;")
@@ -70,9 +71,16 @@ def measure(args, cat):
             return scan_and_reset(cat, args.expected_hz, args.scan_cancel.exists,
                                   lambda text: print(json.dumps({"progress": text}), flush=True))
         return reset_here(cat, args.expected_hz) if args.expected_hz else read_status(cat)
+    except (OSError, ValueError):
+        failure = True
+        raise
     finally:
         if previous != "1" and args.transport == "usb":
-            cat.send("K40;")
+            try:
+                cat.send("K40;")
+            except (OSError, ValueError):
+                if not failure:
+                    raise
 
 
 def run(args):

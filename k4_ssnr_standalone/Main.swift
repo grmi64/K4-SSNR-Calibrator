@@ -156,7 +156,7 @@ final class Calibrator: NSObject, NSApplicationDelegate, NSWindowDelegate {
         guard let hz = checkedHz else { return }
         let prompt = NSAlert()
         prompt.messageText = "Find a quiet frequency and calibrate?"
-        prompt.informativeText = "Turn on TX TEST on the K4 before starting. The scan samples nearby frequencies up to 9 kHz away and returns VFO A to its starting frequency. Leave the radio controls alone while it runs."
+        prompt.informativeText = "The app enables TX TEST for the scan if needed and restores the starting state after returning VFO A. Unlock VFO A and leave the radio controls alone while it runs."
         prompt.addButton(withTitle: "Start scan")
         prompt.addButton(withTitle: "Cancel")
         prompt.beginSheetModal(for: window) { response in
@@ -169,7 +169,7 @@ final class Calibrator: NSObject, NSApplicationDelegate, NSWindowDelegate {
         do {
             try Data().write(to: url, options: .atomic)
             cancel.isEnabled = false
-            message.stringValue = "Cancelling and checking the starting frequency…"
+            message.stringValue = "Cancelling and restoring the radio…"
         } catch {
             message.stringValue = "Could not request cancellation. Wait for the scan to finish."
         }
@@ -217,7 +217,7 @@ final class Calibrator: NSObject, NSApplicationDelegate, NSWindowDelegate {
         cancellationURL = nil
         invalidate()
         if result["cancelled"] as? Bool == true {
-            message.stringValue = "Scan cancelled. The starting frequency was preserved or restored."
+            message.stringValue = "Scan cancelled. Starting radio settings restored."
         } else if let error = result["error"] as? String {
             message.stringValue = error
         } else if let hz = result["hz"] as? Int, let dbm = result["dbm"] as? Int,
@@ -271,9 +271,10 @@ final class Calibrator: NSObject, NSApplicationDelegate, NSWindowDelegate {
             process.waitUntilExit()
             if !result.isEmpty { return result }
         } catch {
-            return ["error": "Could not read a result from the K4 connection helper."]
+            // Scan cleanup cannot be confirmed if the helper returns no result.
         }
-        return ["error": "The K4 connection helper returned an invalid result."]
+        let advice = arguments.contains("--scan-cancel") ? " Check VFO A and TX TEST on the K4." : ""
+        return ["error": "Could not read a result from the K4 connection helper." + advice]
     }
 }
 
