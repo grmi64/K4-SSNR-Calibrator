@@ -9,7 +9,7 @@ A standalone macOS utility for the Elecraft K4. Version 0.1.1 sends the radio’
 3. Select **TCP/IP** and enter the radio’s local IPv4 address. If macOS asks for local network access, allow it. For a cable connection, select **USB CAT**, choose the K4 serial port and match its CAT baud rate. Close any other app using the same USB serial port. Configure the USB port for CAT with hardware PTT/keying disabled on the K4.
 4. Click **Check radio**, verify the frequency, and click **Calibrate here**. Listen to the receiver to judge the result.
 
-For **Scan and calibrate**, enable **TX TEST** on the K4 and unlock VFO A first. The app checks up to seven frequencies within ±9 kHz on the current amateur band and picks the quietest median. It then sends the SSNR reset and checks that VFO A returned to its original frequency. **Cancel scan** stops the remaining work and attempts the same restore. If the connection is lost or another operator moves the VFO, check the frequency shown on the K4. Return the radio to your usual TX mode manually when you are ready.
+For **Scan and calibrate**, unlock VFO A first. The app enables and verifies **TX TEST** if it was off, checks up to seven frequencies within ±9 kHz on the current amateur band, and sends the SSNR reset at the quietest median. It restores VFO A before turning off TX TEST if the app enabled it. TX TEST that was already on stays on. **Cancel scan** stops the remaining work and follows the same cleanup. If cleanup cannot be confirmed, check the frequency and TX TEST on the K4 before resuming operation. **Check radio** and **Calibrate here** leave TX TEST as set.
 
 This beta targets Main and supports local TCP/IP (port 9200) and USB CAT.
 
