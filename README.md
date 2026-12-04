@@ -1,6 +1,6 @@
 # K4 SSNR Calibrator
 
-A standalone macOS utility for the Elecraft K4. Version 0.1.1 sends the radio’s built-in SSNR noise-floor reset for the Main receiver at the current frequency. It displays the median of three high-resolution K4 S-meter readings in dBm before calibration.
+A standalone macOS utility for the Elecraft K4. Version 0.1.2 sends the radio’s built-in SSNR noise-floor reset for the Main receiver at the current frequency. It displays the median of three high-resolution K4 S-meter readings in dBm before calibration.
 
 ## Install and use
 

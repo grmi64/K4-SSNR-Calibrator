@@ -27,7 +27,7 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 <key>CFBundleName</key><string>K4 SSNR Calibrator</string>
 <key>CFBundleIconFile</key><string>Calibrator.icns</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.1.1</string>
+<key>CFBundleShortVersionString</key><string>0.1.2</string>
 <key>CFBundleVersion</key><string>5</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>NSLocalNetworkUsageDescription</key><string>Connect to the Elecraft K4 on your local network for receive-only SSNR calibration.</string>
